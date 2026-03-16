@@ -37,10 +37,6 @@ CImageViewerCtrl::~CImageViewerCtrl()
 
 BEGIN_MESSAGE_MAP(CImageViewerCtrl, CStatic)
 	ON_WM_PAINT()
-	ON_WM_MOUSEWHEEL()
-	ON_WM_LBUTTONDOWN()
-	ON_WM_LBUTTONUP()
-	ON_WM_MOUSEMOVE()
 	ON_WM_ERASEBKGND()
 	ON_WM_SETCURSOR()
 END_MESSAGE_MAP()
@@ -103,47 +99,12 @@ void CImageViewerCtrl::OnPaint()
 	{
 		int imageWidth = m_pImage->GetWidth();
 		int imageHeight = m_pImage->GetHeight();
-		
-		// 확대/축소 적용
-		int scaledWidth = (int)(imageWidth * m_dZoomFactor);
-		int scaledHeight = (int)(imageHeight * m_dZoomFactor);
-		
-		// 중앙 정렬 + 오프셋
-		int destX = (rect.Width() - scaledWidth) / 2 + m_ptOffset.x;
-		int destY = (rect.Height() - scaledHeight) / 2 + m_ptOffset.y;
-		
+
 		// 이미지 그리기 (고품질 보간법 사용)
 		int oldMode = memDC.SetStretchBltMode(HALFTONE);
-		m_pImage->StretchBlt(memDC.m_hDC, destX, destY, scaledWidth, scaledHeight,
+		m_pImage->StretchBlt(memDC.m_hDC, 0, 0, imageWidth, imageHeight,
 			0, 0, imageWidth, imageHeight, SRCCOPY);
 		memDC.SetStretchBltMode(oldMode);
-		
-		// 확대율 표시 (배경과 함께)
-		CString zoomText;
-		zoomText.Format(_T("확대율: %.0f%%"), m_dZoomFactor * 100);
-		
-		CSize textSize = memDC.GetTextExtent(zoomText);
-		CRect textRect(5, 5, textSize.cx + 15, textSize.cy + 10);
-		
-		// 반투명 배경
-		memDC.FillSolidRect(&textRect, RGB(255, 255, 255));
-		memDC.Draw3dRect(&textRect, RGB(128, 128, 128), RGB(128, 128, 128));
-		
-		memDC.SetBkMode(TRANSPARENT);
-		memDC.SetTextColor(RGB(0, 0, 0));
-		memDC.TextOut(10, 7, zoomText);
-		
-		// 팬 힌트 표시
-		if (m_bPanEnabled && !m_bDragging)
-		{
-			CString hintText = _T("드래그하여 이동, 휠로 확대/축소");
-			CSize hintSize = memDC.GetTextExtent(hintText);
-			CRect hintRect(rect.Width() - hintSize.cx - 15, rect.Height() - hintSize.cy - 10,
-				rect.Width() - 5, rect.Height() - 5);
-			
-			memDC.SetTextColor(RGB(128, 128, 128));
-			memDC.TextOut(hintRect.left + 5, hintRect.top, hintText);
-		}
 	}
 	else
 	{
@@ -160,97 +121,6 @@ void CImageViewerCtrl::OnPaint()
 	
 	memDC.SelectObject(pOldBitmap);
 }
-
-BOOL CImageViewerCtrl::OnMouseWheel(UINT nFlags, short zDelta, CPoint pt)
-{
-	if (m_pImage && !m_pImage->IsNull())
-	{
-		// 마우스 위치를 클라이언트 좌표로 변환
-		ScreenToClient(&pt);
-		
-		CRect rect;
-		GetClientRect(&rect);
-		
-		// 마우스 포인터 위치 기준으로 확대/축소
-		double oldZoom = m_dZoomFactor;
-		double zoomChange = zDelta > 0 ? 1.1 : 0.9;
-		double newZoom = m_dZoomFactor * zoomChange;
-		
-		// 확대율 제한 (10% ~ 500%)
-		if (newZoom >= 0.1 && newZoom <= 5.0)
-		{
-			// 마우스 포인터 위치를 중심으로 확대/축소
-			int imageWidth = m_pImage->GetWidth();
-			int imageHeight = m_pImage->GetHeight();
-			
-			int oldScaledWidth = (int)(imageWidth * oldZoom);
-			int oldScaledHeight = (int)(imageHeight * oldZoom);
-			
-			int oldDestX = (rect.Width() - oldScaledWidth) / 2 + m_ptOffset.x;
-			int oldDestY = (rect.Height() - oldScaledHeight) / 2 + m_ptOffset.y;
-			
-			// 마우스 위치의 이미지 내 상대 위치 계산
-			double relX = (double)(pt.x - oldDestX) / oldScaledWidth;
-			double relY = (double)(pt.y - oldDestY) / oldScaledHeight;
-			
-			m_dZoomFactor = newZoom;
-			
-			int newScaledWidth = (int)(imageWidth * newZoom);
-			int newScaledHeight = (int)(imageHeight * newZoom);
-			
-			int newDestX = (rect.Width() - newScaledWidth) / 2 + m_ptOffset.x;
-			int newDestY = (rect.Height() - newScaledHeight) / 2 + m_ptOffset.y;
-			
-			// 오프셋 조정하여 마우스 위치 유지
-			m_ptOffset.x += (int)((pt.x - oldDestX) - relX * newScaledWidth);
-			m_ptOffset.y += (int)((pt.y - oldDestY) - relY * newScaledHeight);
-			
-			Invalidate();
-		}
-	}
-	
-	return TRUE;
-}
-
-void CImageViewerCtrl::OnLButtonDown(UINT nFlags, CPoint point)
-{
-	if (m_pImage && !m_pImage->IsNull() && m_bPanEnabled)
-	{
-		m_bDragging = true;
-		m_ptDragStart = point;
-		m_ptOffsetStart = m_ptOffset;
-		SetCapture();
-		Invalidate(); // 커서 변경을 위해
-	}
-	
-	CStatic::OnLButtonDown(nFlags, point);
-}
-
-void CImageViewerCtrl::OnLButtonUp(UINT nFlags, CPoint point)
-{
-	if (m_bDragging)
-	{
-		m_bDragging = false;
-		ReleaseCapture();
-		Invalidate(); // 커서 변경을 위해
-	}
-	
-	CStatic::OnLButtonUp(nFlags, point);
-}
-
-void CImageViewerCtrl::OnMouseMove(UINT nFlags, CPoint point)
-{
-	if (m_bDragging && m_bPanEnabled)
-	{
-		CPoint delta = point - m_ptDragStart;
-		m_ptOffset = m_ptOffsetStart + delta;
-		Invalidate();
-	}
-	
-	CStatic::OnMouseMove(nFlags, point);
-}
-
-// 응용 프로그램 정보에 사용되는 CAboutDlg 대화 상자입니다.
 
 class CAboutDlg : public CDialogEx
 {
@@ -294,12 +164,12 @@ void CmfcStaticMapDlg::DoDataExchange(CDataExchange* pDX)
 {
 	CDialogEx::DoDataExchange(pDX);
 	DDX_Control(pDX, IDC_STATIC_MAP, m_staticMap);
-	DDX_Control(pDX, IDC_EDIT_API_KEY, m_editApiKey);
-	DDX_Control(pDX, IDC_EDIT_CSV_PATH, m_editCsvPath);
-	DDX_Control(pDX, IDC_LIST_COORDS, m_listCoords);
+	//DDX_Control(pDX, IDC_EDIT_API_KEY, m_editApiKey);
+	//DDX_Control(pDX, IDC_EDIT_CSV_PATH, m_editCsvPath);
+	//DDX_Control(pDX, IDC_LIST_COORDS, m_listCoords);
 	DDX_Control(pDX, IDC_STATIC_STATUS, m_staticStatus);
-	DDX_Text(pDX, IDC_EDIT_API_KEY, m_strApiKey);
-	DDX_Text(pDX, IDC_EDIT_CSV_PATH, m_strCsvPath);
+	//DDX_Text(pDX, IDC_EDIT_API_KEY, m_strApiKey);
+	//DDX_Text(pDX, IDC_EDIT_CSV_PATH, m_strCsvPath);
 }
 
 BEGIN_MESSAGE_MAP(CmfcStaticMapDlg, CDialogEx)
@@ -423,7 +293,7 @@ void CmfcStaticMapDlg::OnBnClickedBtnLoadCsv()
 bool CmfcStaticMapDlg::LoadCSVFile(const CString& filePath)
 {
 	m_coordinates.clear();
-	m_listCoords.ResetContent();
+	//m_listCoords.ResetContent();
 
 	std::ifstream file(filePath);
 	if (!file.is_open())
@@ -463,13 +333,6 @@ bool CmfcStaticMapDlg::LoadCSVFile(const CString& filePath)
 				m_coordinates.push_back(Coordinate(lat, lon));
 				pointNum++;
 				
-				CString coordStr;
-				coordStr.Format(_T("%d: [%d mm] %.6f, %.6f"), 
-					pointNum,
-					distance,
-					lat, 
-					lon);
-				m_listCoords.AddString(coordStr);
 			}
 			catch (const std::exception& e)
 			{
@@ -528,9 +391,10 @@ void CmfcStaticMapDlg::OnBnClickedBtnGetMap()
 CString CmfcStaticMapDlg::BuildNaverMapURL()
 {
 	CString url = _T("https://maps.apigw.ntruss.com/map-static/v2/raster?");
-	
-	double centerLat = 37.3591614f;
-	double centerLon = 127.1054221f;
+		
+	// m_coordinates[0]의 위도, 경도 사용
+	double centerLat = m_coordinates[0].latitude;
+	double centerLon = m_coordinates[0].longitude;
 
 	CString center;
 	center.Format(_T("&center=%.6f,%.6f"), centerLon, centerLat);
@@ -785,10 +649,10 @@ bool CmfcStaticMapDlg::DownloadNaverMap()
 	TRACE(_T("Request URL: %s\n"), url);
 	
 	// 임시 파일 경로
-	TCHAR tempPath[MAX_PATH];
-	GetTempPath(MAX_PATH, tempPath);
+	//TCHAR tempPath[MAX_PATH];
+	//GetTempPath(MAX_PATH, tempPath);
 	CString imagePath;
-	imagePath.Format(_T("%snavermap.png"), tempPath);
+	imagePath=_T(".\\navermap.png");
 
 	TRACE(_T("Output Path: %s\n"), imagePath);
 

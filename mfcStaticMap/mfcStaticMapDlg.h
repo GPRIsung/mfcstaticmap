@@ -29,11 +29,7 @@ public:
 protected:
 	DECLARE_MESSAGE_MAP()
 	afx_msg void OnPaint();
-	afx_msg BOOL OnMouseWheel(UINT nFlags, short zDelta, CPoint pt);
-	afx_msg void OnLButtonDown(UINT nFlags, CPoint point);
-	afx_msg void OnLButtonUp(UINT nFlags, CPoint point);
-	afx_msg void OnMouseMove(UINT nFlags, CPoint point);
-	afx_msg BOOL OnEraseBkgnd(CDC* pDC);
+
 	afx_msg BOOL OnSetCursor(CWnd* pWnd, UINT nHitTest, UINT message);
 
 private:
@@ -81,9 +77,9 @@ private:
 	CString m_strCsvPath;
 	std::vector<Coordinate> m_coordinates;
 	CImageViewerCtrl m_staticMap;
-	CEdit m_editApiKey;
-	CEdit m_editCsvPath;
-	CListBox m_listCoords;
+	//CEdit m_editApiKey;
+	//CEdit m_editCsvPath;
+	//CListBox m_listCoords;
 	CStatic m_staticStatus;
 	CImage m_imageMap;
 
